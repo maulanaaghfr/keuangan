@@ -4,11 +4,8 @@
 // otomatis meneruskan ke SMTP ini dan cron email memakainya lewat $app.newMailClient().
 // Password tidak pernah disimpan di koleksi `settings` dan tidak pernah dikirim balik ke browser.
 
-const isAdmin = (e) => e.auth && e.auth.getString('role') === 'Admin' && !e.auth.getBool('disabled');
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 routerAdd('GET', '/aitoma/smtp', (e) => {
-  if (!isAdmin(e)) throw new ForbiddenError('Hanya Admin.');
+  if (!e.auth || e.auth.getString('role') !== 'Admin' || e.auth.getBool('disabled')) throw new ForbiddenError('Hanya Admin.');
   const s = $app.settings();
   return e.json(200, {
     enabled: s.smtp.enabled,
@@ -23,13 +20,13 @@ routerAdd('GET', '/aitoma/smtp', (e) => {
 });
 
 routerAdd('POST', '/aitoma/smtp', (e) => {
-  if (!isAdmin(e)) throw new ForbiddenError('Hanya Admin.');
+  if (!e.auth || e.auth.getString('role') !== 'Admin' || e.auth.getBool('disabled')) throw new ForbiddenError('Hanya Admin.');
   const d = e.requestInfo().body;
   const host = String(d.smtp_host || '').trim();
   const port = Number(d.smtp_port) || 587;
   const senderAddress = String(d.sender_address || '').trim();
   if (!host) throw new BadRequestError('Host SMTP wajib diisi.');
-  if (!EMAIL_RE.test(senderAddress)) throw new BadRequestError('Alamat pengirim tidak valid.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderAddress)) throw new BadRequestError('Alamat pengirim tidak valid.');
   if (port < 1 || port > 65535) throw new BadRequestError('Port tidak valid.');
 
   // PocketBase: tls=true berarti SSL langsung (port 465). Port 587 memakai STARTTLS otomatis (tls=false).
@@ -64,9 +61,9 @@ routerAdd('POST', '/aitoma/smtp', (e) => {
 });
 
 routerAdd('POST', '/aitoma/smtp/test', (e) => {
-  if (!isAdmin(e)) throw new ForbiddenError('Hanya Admin.');
+  if (!e.auth || e.auth.getString('role') !== 'Admin' || e.auth.getBool('disabled')) throw new ForbiddenError('Hanya Admin.');
   const to = String(e.requestInfo().body.to || '').trim();
-  if (!EMAIL_RE.test(to)) throw new BadRequestError('Alamat email tujuan tidak valid.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new BadRequestError('Alamat email tujuan tidak valid.');
   const s = $app.settings();
   if (!s.smtp.enabled || !s.smtp.host) throw new BadRequestError('SMTP belum disimpan. Simpan pengaturan SMTP dulu.');
   try {

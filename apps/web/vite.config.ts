@@ -17,6 +17,7 @@ import pocketbaseAuthPlugin from './plugins/vite-plugin-pocketbase-auth.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const monorepoRoot = path.resolve(__dirname, '../..');
 const isDev = process.env.NODE_ENV !== 'production';
+const pocketbaseUrl = process.env.POCKETBASE_URL || 'http://127.0.0.1:8090';
 
 // Vite serves public files only at their exact path; the published site also serves this shell at `/checkout/`.
 const domainCheckoutDevPlugin: Plugin = {
@@ -39,7 +40,7 @@ const domainCheckoutDevPlugin: Plugin = {
 
 export default defineConfig({
 	server: {
-		port: 3000,
+		port: Number(process.env.PORT || 3000),
 		host: '::',
 		hmr: { overlay: false },
 		cors: { origin: AllowedEditorOrigins },
@@ -50,7 +51,7 @@ export default defineConfig({
 		// Lokal: teruskan panggilan browser ke PocketBase (di Horizons ini ditangani platform).
 		proxy: {
 			'/hcgi/platform': {
-				target: 'http://127.0.0.1:8090',
+				target: pocketbaseUrl,
 				changeOrigin: true,
 				rewrite: (p) => p.replace(/^\/hcgi\/platform/, ''),
 			},

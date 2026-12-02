@@ -28,7 +28,8 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
 	const role = String(user.role || 'Viewer');
 	const module = modules.find(m => m.key === key);
 	if (module?.admin && role !== 'Admin') throw redirect('/app/dashboard');
-	if (role === 'Viewer' && !['dashboard', 'laporan', 'profil', 'bantuan'].includes(key)) throw redirect('/app/dashboard');
+	if (key === 'approval' && !['Admin', 'Manager'].includes(role)) throw redirect('/app/dashboard');
+	if (role === 'Viewer' && !['dashboard', 'laporan'].includes(key)) throw redirect('/app/dashboard');
 	if (!module && !['dashboard', 'laporan', 'approval', 'profil', 'bantuan', 'email', 'rekonsiliasi'].includes(key)) throw new Response('Halaman tidak ditemukan', { status: 404 });
 	return { user, data: await loadFinanceData(role), key };
 }
@@ -45,11 +46,11 @@ export default function FinancePage({ loaderData }: Route.ComponentProps) {
 	const role = String(user.role || 'Viewer');
 	const module = modules.find(m => m.key === key);
 	if (key === 'dashboard') return <Dashboard data={data} role={role} />;
-	if (key === 'laporan') return <Reports data={data} />;
+	if (key === 'laporan') return <Reports data={data} role={role} />;
 	if (key === 'approval') return <Approval data={data} role={role} reload={reload} />;
-	if (key === 'profil') return <Profile />;
+	if (key === 'profil') return <Profile role={role} />;
 	if (key === 'bantuan') return <Help />;
 	if (key === 'email') return <EmailPage data={data} reload={reload} />;
-	if (key === 'rekonsiliasi') return <Reconciliation data={data} reload={reload} />;
+	if (key === 'rekonsiliasi') return <Reconciliation data={data} role={role} reload={reload} />;
 	return module ? <ModuleTable key={key} module={module} data={data} role={role} reload={reload} /> : null;
 }

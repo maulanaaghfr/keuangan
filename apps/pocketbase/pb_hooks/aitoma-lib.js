@@ -70,6 +70,112 @@ function queueEmail(app, d) {
   return q;
 }
 
+function hasRole(auth, roles) {
+  return !!auth && !auth.getBool('disabled') && roles.indexOf(auth.getString('role')) >= 0;
+}
+
+function thresholdFor(app) {
+  const rows = app.findRecordsByFilter('settings', '', '', 1);
+  return rows.length ? rows[0].getFloat('threshold') : 5000000;
+}
+
+function ensureUnlocked(app, date) {
+  const month = String(date || '').slice(0, 7);
+  if (month.length === 7 && app.findRecordsByFilter('period_locks', 'month = {:m}', '', 1, 0, { m: month }).length) {
+    throw new BadRequestError('Periode ini dikunci oleh Admin.');
+  }
+}
+
+function addAudit(app, record, action, before, after, owner) {
+  const log = new Record(app.findCollectionByNameOrId('audit_logs'));
+  log.load({ module: 'transactions', action, record: record.id, before: before || {}, after: after || {}, owner: owner || '' });
+  app.save(log);
+}
+
+function viewerDashboard(app) {
+  const now = new Date();
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1));
+  const months = [];
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  for (let i = 0; i < 6; i++) {
+    const date = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + i, 1));
+    months.push({ key: date.toISOString().slice(0, 7), month: monthNames[date.getUTCMonth()], income: 0, expense: 0 });
+  }
+
+  const transactions = app.findRecordsByFilter('transactions', 'status = {:s}', '', 5000, 0, { s: 'Disetujui' });
+  const monthTotals = { income: 0, expense: 0 };
+  const balances = {};
+  app.findRecordsByFilter('accounts', 'active = true', '', 500).forEach(account => { balances[account.id] = account.getFloat('opening'); });
+  const projectTotals = {};
+  const categoryTotals = {};
+  transactions.forEach(transaction => {
+    const type = transaction.getString('type');
+    const amount = transaction.getFloat('amount');
+    const fee = transaction.getFloat('fee');
+    const month = transaction.getString('date').slice(0, 7);
+    const index = months.findIndex(item => item.key === month);
+    if (type === 'Pemasukan') {
+      if (index >= 0) months[index].income += amount;
+      if (month === now.toISOString().slice(0, 7)) monthTotals.income += amount;
+      if (balances[transaction.getString('account')] !== undefined) balances[transaction.getString('account')] += amount;
+    } else if (type === 'Pengeluaran') {
+      if (index >= 0) months[index].expense += amount + fee;
+      if (month === now.toISOString().slice(0, 7)) monthTotals.expense += amount + fee;
+      if (balances[transaction.getString('account')] !== undefined) balances[transaction.getString('account')] -= amount + fee;
+      const category = transaction.getString('category') || 'other';
+      categoryTotals[category] = (categoryTotals[category] || 0) + amount + fee;
+    } else if (type === 'Transfer') {
+      if (balances[transaction.getString('account')] !== undefined) balances[transaction.getString('account')] -= amount + fee;
+      if (balances[transaction.getString('destination')] !== undefined) balances[transaction.getString('destination')] += amount;
+    }
+    const project = transaction.getString('project');
+    if (project) {
+      if (!projectTotals[project]) projectTotals[project] = { income: 0, expense: 0 };
+      if (type === 'Pemasukan') projectTotals[project].income += amount;
+      else if (type === 'Pengeluaran') projectTotals[project].expense += amount + fee;
+    }
+  });
+
+  const projects = app.findRecordsByFilter('projects', '', '', 500).map(project => {
+    const totals = projectTotals[project.id] || { income: 0, expense: 0 };
+    return { name: project.getString('name'), income: totals.income, expense: totals.expense, profit: totals.income - totals.expense };
+  }).sort((a, b) => b.income - a.income).slice(0, 5);
+  const categoryNames = {};
+  app.findRecordsByFilter('categories', '', '', 500).forEach(category => { categoryNames[category.id] = category.getString('name'); });
+  const categories = Object.keys(categoryTotals).map(id => ({ name: categoryNames[id] || 'Lainnya', value: categoryTotals[id] }))
+    .sort((a, b) => b.value - a.value).slice(0, 6);
+  const balance = Object.keys(balances).reduce((sum, id) => sum + balances[id], 0);
+  const invoices = app.findRecordsByFilter('invoices', 'status != {:draft} && status != {:cancelled} && paid < total', '', 5000, 0, { draft: 'Draft', cancelled: 'Dibatalkan' });
+  const aging = {
+    'Belum jatuh tempo': { count: 0, amount: 0 },
+    '1–30 hari': { count: 0, amount: 0 },
+    '31–60 hari': { count: 0, amount: 0 },
+    '61–90 hari': { count: 0, amount: 0 },
+    '>90 hari': { count: 0, amount: 0 },
+  };
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  invoices.forEach(invoice => {
+    const due = new Date(invoice.getString('due') + 'T00:00:00Z');
+    const days = Math.floor((today - due) / 86400000);
+    const bucket = days <= 0 ? 'Belum jatuh tempo' : days <= 30 ? '1–30 hari' : days <= 60 ? '31–60 hari' : days <= 90 ? '61–90 hari' : '>90 hari';
+    const remaining = invoice.getFloat('total') - invoice.getFloat('paid');
+    aging[bucket].count++;
+    aging[bucket].amount += remaining;
+  });
+  return {
+    kpis: {
+      balance,
+      income: monthTotals.income,
+      expense: monthTotals.expense,
+      receivables: invoices.reduce((sum, invoice) => sum + invoice.getFloat('total') - invoice.getFloat('paid'), 0),
+    },
+    trend: months,
+    categories,
+    projects,
+    aging: Object.keys(aging).map(bucket => ({ bucket, count: aging[bucket].count, amount: aging[bucket].amount })),
+  };
+}
+
 // Preferensi notifikasi disimpan di users.notify_prefs: { approval: {inApp, email}, ... }
 // Jika user belum pernah menyimpan preferensi: in-app aktif, email nonaktif.
 function userPrefs(user, key) {
@@ -109,4 +215,23 @@ function notifyRoles(app, roles, type, title, message) {
   });
 }
 
-module.exports = { rupiah, dateId, firstSettings, appUrl, fill, invoiceVars, findTemplate, queueEmail, applyNotifyPrefs, notifyRoles };
+function notifyApprovalRoles(app, transaction) {
+  const users = app.findRecordsByFilter('users', '(role = {:admin} || role = {:manager}) && disabled = false', '', 200, 0, { admin: 'Admin', manager: 'Manager' });
+  users.forEach(user => {
+    const notification = new Record(app.findCollectionByNameOrId('notifications'));
+    notification.load({
+      owner: user.id,
+      title: 'Pengeluaran menunggu approval',
+      message: transaction.getString('number') + ' — ' + rupiah(transaction.getFloat('amount')),
+      type: 'Approval',
+      read: false,
+    });
+    app.save(notification);
+  });
+}
+
+module.exports = {
+  rupiah, dateId, firstSettings, appUrl, fill, invoiceVars, findTemplate, queueEmail,
+  hasRole, thresholdFor, ensureUnlocked, addAudit, viewerDashboard,
+  applyNotifyPrefs, notifyRoles, notifyApprovalRoles,
+};
