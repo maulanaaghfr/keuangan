@@ -9,7 +9,7 @@ type Dict = Record<string, string>;
 const id: Dict = {
   'app.name': 'aitoma', 'app.tagline': 'Keuangan yang lebih terarah',
   'nav.beranda': 'Beranda', 'nav.keuangan': 'Keuangan', 'nav.penjualan': 'Penjualan', 'nav.pembelian': 'Pembelian', 'nav.laporan': 'Laporan', 'nav.admin': 'Administrasi',
-  'nav.dashboard': 'Dashboard', 'nav.transaksi': 'Transaksi', 'nav.akun-kas': 'Akun Kas', 'nav.anggaran': 'Anggaran',
+  'nav.dashboard': 'Dashboard', 'nav.transaksi': 'Transaksi', 'nav.approval': 'Antrean Approval', 'nav.berulang': 'Transaksi Berulang', 'nav.akun-kas': 'Akun Kas', 'nav.anggaran': 'Anggaran',
   'nav.invoice': 'Invoice', 'nav.klien': 'Klien', 'nav.proyek': 'Proyek', 'nav.hutang': 'Hutang Vendor', 'nav.vendor': 'Vendor',
   'nav.email': 'Email', 'nav.pengguna': 'Pengguna', 'nav.kategori': 'Kategori', 'nav.audit': 'Log Aktivitas',
   'nav.kunci-periode': 'Kunci Periode', 'nav.backup': 'Backup', 'nav.pengaturan': 'Pengaturan', 'nav.rekonsiliasi': 'Rekonsiliasi Bank',
@@ -42,7 +42,7 @@ const id: Dict = {
 const en: Dict = {
   'app.name': 'aitoma', 'app.tagline': 'Finance, on course',
   'nav.beranda': 'Home', 'nav.keuangan': 'Finance', 'nav.penjualan': 'Sales', 'nav.pembelian': 'Purchases', 'nav.laporan': 'Reports', 'nav.admin': 'Administration',
-  'nav.dashboard': 'Dashboard', 'nav.transaksi': 'Transactions', 'nav.akun-kas': 'Cash Accounts', 'nav.anggaran': 'Budgets',
+  'nav.dashboard': 'Dashboard', 'nav.transaksi': 'Transactions', 'nav.approval': 'Approval Queue', 'nav.berulang': 'Recurring Transactions', 'nav.akun-kas': 'Cash Accounts', 'nav.anggaran': 'Budgets',
   'nav.invoice': 'Invoices', 'nav.klien': 'Clients', 'nav.proyek': 'Projects', 'nav.hutang': 'Vendor Payables', 'nav.vendor': 'Vendors',
   'nav.email': 'Email', 'nav.pengguna': 'Users', 'nav.kategori': 'Categories', 'nav.audit': 'Activity Log',
   'nav.kunci-periode': 'Period Lock', 'nav.backup': 'Backup', 'nav.pengaturan': 'Settings', 'nav.rekonsiliasi': 'Bank Reconciliation',
