@@ -8,8 +8,9 @@ import type { FinanceData } from '@/lib/finance-data';
 type Stmt = { date: string; desc: string; debit: number; credit: number };
 type Match = { tx: Row; stmt: Stmt | null };
 
-export function Reconciliation({ data, reload }: { data: FinanceData; reload: () => void }) {
+export function Reconciliation({ data, role, reload }: { data: FinanceData; role: string; reload: () => void }) {
   const accounts = data.accounts || [];
+  const canWrite = ['Admin', 'Finance'].includes(role);
   const [account, setAccount] = useState(accounts[0]?.id || '');
   const [stmts, setStmts] = useState<Stmt[]>([]);
   const [mapping, setMapping] = useState({ date: 'Tanggal', desc: 'Keterangan', debit: 'Debit', credit: 'Kredit' });
@@ -20,7 +21,7 @@ export function Reconciliation({ data, reload }: { data: FinanceData; reload: ()
 
   async function upload(file: File) {
     try {
-      const x = await import('xlsx');
+      const x = await import('@e965/xlsx');
       const book = x.read(await file.arrayBuffer(), { type: 'array', raw: true });
       const items = x.utils.sheet_to_json<Record<string, unknown>>(book.Sheets[book.SheetNames[0]]);
       if (!items.length) { toast.error('File kosong.'); return; }
@@ -64,6 +65,7 @@ export function Reconciliation({ data, reload }: { data: FinanceData; reload: ()
       <div className="mb-5 flex items-center gap-2 text-[10px] muted"><span>Keuangan</span><span className="text-foreground">Rekonsiliasi Bank</span></div>
       <h1>Rekonsiliasi Bank</h1>
       <p className="mt-2 text-xs muted">Cocokkan mutasi rekening bank dengan transaksi sistem. Pencocokan otomatis: nominal sama dan selisih tanggal maksimal 3 hari.</p>
+      {!canWrite && <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">Mode hanya-baca: Manager dapat meninjau pencocokan, tetapi tidak dapat mengubah status rekonsiliasi.</p>}
 
       <section className="panel mt-6 p-5">
         <div className="flex flex-wrap items-end gap-3">
@@ -80,7 +82,7 @@ export function Reconciliation({ data, reload }: { data: FinanceData; reload: ()
             <div className="rounded-lg bg-secondary p-4"><p className="text-[10px] muted">Saldo mutasi</p><p className="numeric mt-1 font-semibold">{rupiah(stmtBalance)}</p></div>
             <div className="rounded-lg bg-secondary p-4"><p className="text-[10px] muted">Saldo sistem</p><p className="numeric mt-1 font-semibold">{rupiah(sysBalance)}</p></div>
             <div className="rounded-lg p-4" style={{ background: Math.abs(diff) < 1 ? '#ecfdf5' : '#fffbeb' }}><p className="text-[10px] muted">Selisih</p><p className="numeric mt-1 font-semibold" style={{ color: Math.abs(diff) < 1 ? '#047857' : '#b45309' }}>{rupiah(diff)}</p></div>
-            <button className="btn primary" disabled={busy || !matched.length} onClick={() => void confirmAll()}><CheckCircle2 size={14} />Konfirmasi {matched.length} cocok</button>
+            {canWrite && <button className="btn primary" disabled={busy || !matched.length} onClick={() => void confirmAll()}><CheckCircle2 size={14} />Konfirmasi {matched.length} cocok</button>}
           </div>
         )}
       </section>
@@ -89,7 +91,7 @@ export function Reconciliation({ data, reload }: { data: FinanceData; reload: ()
         <div className="mt-5 grid gap-5 lg:grid-cols-3">
           <section className="panel overflow-hidden">
             <div className="border-b p-4"><h2 className="flex items-center gap-2 text-sm font-semibold text-emerald-600"><CheckCircle2 size={15} />Cocok ({matched.length})</h2></div>
-            <div className="max-h-96 overflow-auto">{matched.map(m => <div key={m.tx.id} className="border-b p-3 text-xs"><div className="flex justify-between"><span className="font-medium">{m.tx.description}</span>{m.tx.reconciled ? <Check size={13} className="text-emerald-600" /> : <button className="text-[10px] text-primary" onClick={() => void markOne(m.tx.id)}>Tandai</button>}</div><p className="muted mt-1">{dateLabel(m.tx.date)} · {rupiah(m.tx.amount)}</p></div>)}</div>
+            <div className="max-h-96 overflow-auto">{matched.map(m => <div key={m.tx.id} className="border-b p-3 text-xs"><div className="flex justify-between"><span className="font-medium">{m.tx.description}</span>{m.tx.reconciled ? <Check size={13} className="text-emerald-600" /> : canWrite && <button className="text-[10px] text-primary" onClick={() => void markOne(m.tx.id)}>Tandai</button>}</div><p className="muted mt-1">{dateLabel(m.tx.date)} · {rupiah(m.tx.amount)}</p></div>)}</div>
           </section>
           <section className="panel overflow-hidden">
             <div className="border-b p-4"><h2 className="flex items-center gap-2 text-sm font-semibold text-amber-600"><AlertTriangle size={15} />Belum cocok di mutasi ({unmatchedStmt.length})</h2></div>

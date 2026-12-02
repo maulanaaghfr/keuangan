@@ -4,7 +4,7 @@ export type InvoiceItem={description:string;qty:number;price:number};
 export const rupiah=(v:unknown)=>'Rp '+Math.round(Number(v)||0).toLocaleString('id-ID');
 export const dateLabel=(v:unknown)=>v?new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(new Date(String(v).slice(0,10)+'T05:00:00Z')):'—';
 export const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-export const effectiveStatus=(r:Row)=>r.due && r.total && Number(r.paid)<r.total && !['Draft','Dibatalkan'].includes(r.status||'') && r.due<'2026-11-30'?'Terlambat':r.status||'Aktif';
+export const effectiveStatus=(r:Row)=>r.due && r.total && Number(r.paid)<r.total && !['Draft','Dibatalkan'].includes(r.status||'') && r.due<new Date().toISOString().slice(0,10)?'Terlambat':r.status||'Aktif';
 export const saldo=(account:Row,tx:Row[])=>Number(account.opening||0)+tx.filter(t=>t.status==='Disetujui').reduce((sum,t)=>sum+(t.destination===account.id?Number(t.amount):0)+(t.account===account.id?(t.type==='Pemasukan'?Number(t.amount):-Number(t.amount)-Number(t.fee||0)):0),0);
 export const errorText=(e:unknown)=>{const x=e as {response?:{message?:string;data?:Record<string,{message:string}>};message?:string};return Object.values(x.response?.data||{}).map(v=>v.message).join(' · ')||x.response?.message||x.message||'Tidak dapat menyimpan. Periksa koneksi dan akses Anda.';};
 export const collections=['accounts','categories','clients','vendors','projects','project_terms','transactions','recurring_transactions','invoices','bills','budgets','notifications','email_templates','email_queue','email_logs','audit_logs','period_locks','backups','settings'];
@@ -25,7 +25,7 @@ function terbilangRatus(n:number):string{
 }
 export const terbilang=(n:number)=>{const v=Math.round(Number(n)||0);return terbilangRatus(v)+' rupiah';};
 
-export async function exportExcel(rows:Record<string,unknown>[],name:string){const x=await import('xlsx');const book=x.utils.book_new();x.utils.book_append_sheet(book,x.utils.json_to_sheet(rows.map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,typeof v==='string'&&/^[=+@-]/.test(v)?"'"+v:typeof v==='object'?JSON.stringify(v):v])))),'Data');x.writeFile(book,name+'.xlsx');}
+export async function exportExcel(rows:Record<string,unknown>[],name:string){const x=await import('@e965/xlsx');const book=x.utils.book_new();x.utils.book_append_sheet(book,x.utils.json_to_sheet(rows.map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,typeof v==='string'&&/^[=+@-]/.test(v)?"'"+v:typeof v==='object'?JSON.stringify(v):v])))),'Data');x.writeFile(book,name+'.xlsx');}
 
 // Invoice PDF — logo, company, client, items table, discount/tax, terbilang, bank, status badge
 export async function createPdf(invoice:Row,clientName:string,company='Aitoma',bank='',account='',logoUrl?:string){
